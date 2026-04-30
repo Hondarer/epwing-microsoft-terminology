@@ -1,11 +1,11 @@
 # epwing-microsoft-terminology
 
-Microsoft Terminology Collection (`JAPANESE.tbx`) を EPWING 形式の電子辞書に変換するスクリプト群です。  
+Microsoft Terminology Collection (`JAPANESE.tbx`) を EPWING 形式の電子辞書に変換した辞書データです。  
 EBWin4 などの EPWING リーダーで英和・和英の両方向検索ができます。
 
 Microsoft Terminology Collection は、過去に [Microsoft ランゲージ ポータル](https://www.microsoft.com/ja-jp/language/) に掲載されていたもので、現在は [Microsoft language resources](https://learn.microsoft.com/ja-jp/globalization/reference/microsoft-language-resources) からダウンロードすることができます。
 
-## 使用例 (EBwin)
+## 使用例 (EBwin4)
 
 ![使用例](images/ebwin_use.png)
 
@@ -58,7 +58,7 @@ python3 scripts/02_gen_fp.py      # terminology.json → build/*.fp (EUC-JP)
 
 # 4. EPWING ビルド
 bash scripts/03_build_epwing.sh   # FreePWING で HONMON を生成
-bash scripts/04_compress_ebz.sh   # HONMON → HONMON.ebz (約 74% 削減)
+bash scripts/04_compress_ebz.sh   # HONMON → HONMON.ebz
 ```
 
 ## スクリプト詳細
@@ -88,21 +88,6 @@ epwing-ms-glossary/
 │   └── MS_TERMINOLOGY/       EPWING 成果物
 └── local/                    FreePWING / EB Library インストール先 (自動生成)
 ```
-
-## 注意事項
-
-### EUC-JP 文字コード変換
-
-FreePWING は JIS X 0208 (2 バイト EUC-JP) のみを受け付けます。  
-`02_gen_fp.py` では 2 段階の変換を行っています。
-
-1. **明示置換** (`SUBSTITUTIONS` テーブル): EUC-JP に存在しない 18 種の文字を事前に置換します
-2. **安全網** (`_strip_jis0212()`): JIS X 0212 相当の文字 (ラテン拡張) を NFKD 経由で ASCII 化します
-
-### FreePWING ビルドの注意点
-
-- `./configure` に `--with-perllibdir=$LOCAL/lib/perl5` が必須です  
-  (省略すると `/usr/local/lib64/perl5` への書き込みを試みて失敗します)
 
 ## EBWin4 での使い方例
 
