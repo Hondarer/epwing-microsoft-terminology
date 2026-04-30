@@ -5,6 +5,7 @@
 #   = DISPLAY_HEADING
 #   @ID:ENTRY_TAG
 #     BODY_LINE
+#     @SYN:<TAB>TAG<TAB>LABEL...
 #     @LINK:TARGET_TAG<TAB>LABEL
 #
 # ENTRY_TAG/TARGET_TAG use [0-9A-Za-z_:-] only so they can be passed
@@ -13,6 +14,8 @@
 use strict;
 
 use FreePWING::FPWUtils::FPWParser;
+
+my $syn_prefix = "\x5b\xc6\xb1\xb5\xc1\xb8\xec\x5d\x20";
 
 my $fpwword2     = FreePWING::FPWUtils::Word2->new();
 my $fpwheading   = FreePWING::FPWUtils::Heading->new();
@@ -56,6 +59,30 @@ my $heading     = undef;
 my $tag         = undef;
 my @body_lines  = ();
 
+sub add_synonym_line {
+    my ($payload) = @_;
+    my @parts = split(/\t/, $payload);
+
+    if (@parts % 2 != 0) {
+        die "invalid \@SYN payload: $payload\n";
+    }
+
+    $fpwtext->add_text($syn_prefix) || die $fpwtext->error_message() . "\n";
+
+    while (@parts) {
+        my $target_tag = shift @parts;
+        my $label      = shift @parts;
+
+        $fpwtext->add_reference_start()        || die $fpwtext->error_message() . "\n";
+        $fpwtext->add_text($label)             || die $fpwtext->error_message() . "\n";
+        $fpwtext->add_reference_end($target_tag) || die $fpwtext->error_message() . "\n";
+
+        if (@parts) {
+            $fpwtext->add_text(", ") || die $fpwtext->error_message() . "\n";
+        }
+    }
+}
+
 sub flush_entry {
     return unless defined $heading && length($heading) > 0;
     defined $tag && length($tag) > 0
@@ -79,7 +106,9 @@ sub flush_entry {
     for my $line (@body_lines) {
         $fpwtext->add_indent_level(2) || die $fpwtext->error_message() . "\n";
 
-        if ($line =~ /^\@LINK:([^\t]+)\t(.+)$/) {
+        if ($line =~ /^\@SYN:\t(.*)$/) {
+            add_synonym_line($1);
+        } elsif ($line =~ /^\@LINK:([^\t]+)\t(.+)$/) {
             my $target_tag = $1;
             my $label      = $2;
             $fpwtext->add_reference_start()        || die $fpwtext->error_message() . "\n";

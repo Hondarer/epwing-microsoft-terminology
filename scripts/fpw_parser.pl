@@ -3,8 +3,10 @@
 # Reads .fp source file (EUC-JP) and writes EPWING intermediate data.
 # Input format:
 #   = HEADING_TEXT_WITH_POS_SUFFIX
+#   @ID:ENTRY_TAG
 #     BODY_LINE1
 #     BODY_LINE2
+#     @SYN:<TAB>TAG<TAB>LABEL...
 #   ...
 #   (empty line separates entries)
 #
@@ -14,6 +16,8 @@
 use strict;
 
 use FreePWING::FPWUtils::FPWParser;
+
+my $syn_prefix = "\x5b\xc6\xb1\xb5\xc1\xb8\xec\x5d\x20";
 
 my $fpwword2     = FreePWING::FPWUtils::Word2->new();
 my $fpwheading   = FreePWING::FPWUtils::Heading->new();
@@ -51,7 +55,32 @@ for my $line (
 $fpwcopyright->close() || die $fpwcopyright->error_message() . "\n";
 
 my $heading    = undef;
+my $tag        = undef;
 my @body_lines = ();
+
+sub add_synonym_line {
+    my ($payload) = @_;
+    my @parts = split(/\t/, $payload);
+
+    if (@parts % 2 != 0) {
+        die "invalid \@SYN payload: $payload\n";
+    }
+
+    $fpwtext->add_text($syn_prefix) || die $fpwtext->error_message() . "\n";
+
+    while (@parts) {
+        my $target_tag = shift @parts;
+        my $label      = shift @parts;
+
+        $fpwtext->add_reference_start()        || die $fpwtext->error_message() . "\n";
+        $fpwtext->add_text($label)             || die $fpwtext->error_message() . "\n";
+        $fpwtext->add_reference_end($target_tag) || die $fpwtext->error_message() . "\n";
+
+        if (@parts) {
+            $fpwtext->add_text(", ") || die $fpwtext->error_message() . "\n";
+        }
+    }
+}
 
 sub flush_entry {
     return unless defined $heading && length($heading) > 0;
@@ -69,9 +98,18 @@ sub flush_entry {
     $fpwtext->add_keyword_end()   || die $fpwtext->error_message() . "\n";
     $fpwtext->add_newline()       || die $fpwtext->error_message() . "\n";
 
+    if (defined $tag && length($tag) > 0) {
+        $fpwtext->add_entry_tag($tag) || die $fpwtext->error_message() . "\n";
+    }
+
     for my $line (@body_lines) {
         $fpwtext->add_indent_level(2) || die $fpwtext->error_message() . "\n";
-        $fpwtext->add_text($line) || die $fpwtext->error_message() . "\n";
+
+        if ($line =~ /^\@SYN:\t(.*)$/) {
+            add_synonym_line($1);
+        } else {
+            $fpwtext->add_text($line) || die $fpwtext->error_message() . "\n";
+        }
         $fpwtext->add_newline()   || die $fpwtext->error_message() . "\n";
     }
 
@@ -79,6 +117,7 @@ sub flush_entry {
         || die $fpwword2->error_message() . "\n";
 
     $heading    = undef;
+    $tag        = undef;
     @body_lines = ();
 }
 
@@ -87,9 +126,12 @@ while (defined(my $line = <>)) {
     if ($line =~ /^= (.+)$/) {
         flush_entry();
         $heading    = $1;
+        $tag        = undef;
         @body_lines = ();
     } elsif (defined $heading) {
-        if ($line =~ /^\s/) {
+        if ($line =~ /^\@ID:(.+)$/) {
+            $tag = $1;
+        } elsif ($line =~ /^\s/) {
             (my $text = $line) =~ s/^\s+//;
             push @body_lines, $text if length($text) > 0;
         }

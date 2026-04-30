@@ -53,6 +53,32 @@ my @body_lines = ();
 
 # EUC-JP の → (U+2192) = 0xa2 0xaa
 my $arrow = "\xa2\xaa";
+my $syn_prefix = "\x5b\xc6\xb1\xb5\xc1\xb8\xec\x5d\x20";
+
+sub add_synonym_line {
+    my ($payload) = @_;
+    my @parts = split(/\t/, $payload);
+
+    if (@parts % 2 != 0) {
+        die "invalid \@SYN payload: $payload\n";
+    }
+
+    $fpwtext->add_text($syn_prefix) || die $fpwtext->error_message() . "\n";
+
+    while (@parts) {
+        my $label = $parts[1];
+        shift @parts;
+        shift @parts;
+
+        $fpwtext->add_reference_start()           || die $fpwtext->error_message() . "\n";
+        $fpwtext->add_text($label)                || die $fpwtext->error_message() . "\n";
+        $fpwtext->add_reference_end(0)            || die $fpwtext->error_message() . "\n";
+
+        if (@parts) {
+            $fpwtext->add_text(", ") || die $fpwtext->error_message() . "\n";
+        }
+    }
+}
 
 sub flush_entry {
     return unless defined $heading && length($heading) > 0;
@@ -75,7 +101,9 @@ sub flush_entry {
     for my $line (@body_lines) {
         $fpwtext->add_indent_level(2) || die $fpwtext->error_message() . "\n";
 
-        if ($line =~ /^\@LINK:([^\t]+)\t(.+)$/) {
+        if ($line =~ /^\@SYN:\t(.*)$/) {
+            add_synonym_line($1);
+        } elsif ($line =~ /^\@LINK:([^\t]+)\t(.+)$/) {
             my $label = $2;
             # ダミー位置 0 で参照を書く（バイナリサイズはライトパスと同一）
             $fpwtext->add_reference_start()           || die $fpwtext->error_message() . "\n";

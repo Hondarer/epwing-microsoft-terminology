@@ -5,22 +5,31 @@ EBWin4 などの EPWING リーダーで英和・和英の両方向検索がで�
 
 Microsoft Terminology Collection は、過去に [Microsoft ランゲージ ポータル](https://www.microsoft.com/ja-jp/language/) に掲載されていたもので、現在は [Microsoft language resources](https://learn.microsoft.com/ja-jp/globalization/reference/microsoft-language-resources) からダウンロードすることができます。
 
+## 使用例 (EBwin)
+
+![使用例](images/ebwin_use.png)
+
 ## 成果物
 
 ```
 dist/MS_TERMINOLOGY/
 ├── CATALOGS                    カタログバイナリ
-├── EN2JA/DATA/HONMON.ebz       英和辞書 (43,093 エントリ)
-├── JA2EN/DATA/HONMON.ebz       和英辞書 (42,018 エントリ)
-└── GLOSSARY/DATA/HONMON.ebz    統合辞書・双方向リンク付き (85,111 エントリ)
+├── EN2JA/DATA/HONMON.ebz       英和辞書 (39,780 エントリ)
+├── JA2EN/DATA/HONMON.ebz       和英辞書 (38,508 エントリ)
+└── GLOSSARY/DATA/HONMON.ebz    統合辞書・双方向リンク付き (78,288 エントリ)
 ```
 
-「ＭＳ用語集」は英和・和英を統合した辞書で、各エントリに相手言語へのクリッカブルリンクが付きます。`EN2JA` / `JA2EN` の見出しには品詞が `《...》` 形式で付き、統合辞書では `《英, ...》` / `《和, ...》` のように言語も付与されます。日本語エントリでも対応する英語の definition を表示します。
+「ＭＳ用語集」は英和・和英を統合した辞書で、各エントリに相手言語へのクリッカブルリンクが付きます。`EN2JA` / `JA2EN` の見出しには品詞が `《...》` 形式で付き、統合辞書では `《英, ...》` / `《和, ...》` のように言語も付与されます。同一見出しになる複数項目は本文内で番号付き小項目として統合表示され、日本語エントリでも対応する英語の definition を表示します。
 
 ```
-ADO data source《英, 名詞》
-  Data and the information that is needed to access that data from applications and databases that support the ActiveX Data Objects (ADO) data access interface.
-  → ADO データ ソース
+アクション《和, 名詞》
+  13. In Microsoft Viva Goals, a group of tasks or work items that align to a team's objectives or key results.
+  [同義語] プロジェクト, To Do, イニシアティブ, 成果物
+  → project
+  → To Do
+  → initiative
+  → action
+  → deliverable
 ```
 
 ## 動作環境
