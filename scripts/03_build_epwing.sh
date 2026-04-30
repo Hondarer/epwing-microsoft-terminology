@@ -10,6 +10,21 @@ PERLPATH="$LOCAL/lib/perl5"
 CATDUMP="$LOCAL/lib/freepwing/catdump"
 OUT="$BASE/dist/MS_TERMINOLOGY"
 
+normalize_gaiji_dirs() {
+    find "$OUT" -type d -name gaiji | while read -r dir; do
+        local parent upper
+        parent="$(dirname "$dir")"
+        upper="$parent/GAIJI"
+
+        if [ -d "$upper" ]; then
+            find "$dir" -mindepth 1 -maxdepth 1 -exec mv -f {} "$upper/" \;
+            rmdir "$dir"
+        else
+            mv "$dir" "$upper"
+        fi
+    done
+}
+
 build_subbook() {
     local name="$1"       # e.g. "en2ja"
     local fp="$BASE/build/${name}.fp"
@@ -100,6 +115,7 @@ PYEOF
 
 "$CATDUMP" -u "$OUT/catalogs.txt" "$OUT/CATALOGS"
 rm -f "$OUT/catalogs.txt"
+normalize_gaiji_dirs
 
 echo "EPWING built: $OUT"
 ls -lh "$OUT"

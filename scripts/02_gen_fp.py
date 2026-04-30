@@ -78,6 +78,16 @@ def sanitize(text):
         text = text.replace(src, dst)
     return text
 
+
+POS_LABELS = {
+    "Noun": "名詞",
+    "ProperNoun": "固有名詞",
+    "Verb": "動詞",
+    "Adjective": "形容詞",
+    "Adverb": "副詞",
+    "Other": "その他",
+}
+
 def _strip_jis0212(text):
     """JIS X 0208 に含まれない 3バイトEUC-JP 文字をNFKD経由でASCII化する安全網"""
     result = []
@@ -101,6 +111,35 @@ def write_eucjp(path, lines):
     with open(path, "w", encoding="euc-jp", errors="replace") as f:
         f.writelines(_strip_jis0212(line) for line in lines)
 
+
+def display_pos(pos):
+    if not pos:
+        return ""
+    return POS_LABELS.get(pos, pos)
+
+
+def display_heading(text, pos):
+    text = sanitize(text)
+    label = sanitize(display_pos(pos))
+    if not label:
+        return text
+    return "{}《{}》".format(text, label)
+
+
+def display_glossary_heading(text, pos, lang_label):
+    text = sanitize(text)
+    pos_label = sanitize(display_pos(pos))
+    lang_label = sanitize(lang_label)
+
+    if pos_label and lang_label:
+        return "{}《{}, {}》".format(text, lang_label, pos_label)
+    if lang_label:
+        return "{}《{}》".format(text, lang_label)
+    if pos_label:
+        return "{}《{}》".format(text, pos_label)
+    return text
+
+
 def append_definition(lines, definition):
     if not definition:
         return
@@ -109,69 +148,80 @@ def append_definition(lines, definition):
     if not parts:
         return
 
-    if len(parts) == 1:
-        lines.append("  ({})\n".format(parts[0]))
-        return
-
-    lines.append("  ({}\n".format(parts[0]))
-    for part in parts[1:-1]:
+    for part in parts:
         lines.append("  {}\n".format(part))
-    lines.append("  {})\n".format(parts[-1]))
+
+
+def append_translations(lines, texts):
+    for text in texts:
+        lines.append("  → {}\n".format(text))
+
+
+def first_definition_from_en_ids(en_entries, en_ids):
+    seen = set()
+    for en_id in en_ids:
+        if en_id not in en_entries:
+            continue
+        definition = sanitize(en_entries[en_id].get("definition", "")).strip()
+        if definition and definition not in seen:
+            return definition
+    return ""
+
+
+def glossary_sort_key(entry):
+    return (entry["heading"].lower(), entry["tag"])
 
 def gen_glossary_fp(en_entries, ja_entries):
-    """和英・英和を統合した glossary.fp を生成する。
-    同一見出しの EN/JA エントリはマージし、@LINK:TARGET 行で双方向リンクを表現する。
-    FreePWING の add_entry_tag + add_reference_end がシングルパスでリンクを解決する。"""
-    combined = {}  # heading -> {"pos": str, "links": [str], "definition": str}
-
+    """和英・英和を統合した glossary.fp を生成する。"""
+    entries = []
     for en_id, en in en_entries.items():
-        heading = sanitize(en["text"])
-        links = [sanitize(ja_entries[jid]["text"])
-                 for jid in en["ja_ids"] if jid in ja_entries]
-        pos = sanitize(en.get("pos", ""))
-        definition = sanitize(en.get("definition", ""))
-        if heading not in combined:
-            combined[heading] = {"pos": pos, "links": [], "definition": definition}
-        else:
-            if not combined[heading]["definition"] and definition:
-                combined[heading]["definition"] = definition
-        combined[heading]["links"].extend(links)
+        entries.append({
+            "heading": display_glossary_heading(en["text"], en.get("pos", ""), "英"),
+            "tag": "en:{}".format(en_id),
+            "definition": sanitize(en.get("definition", "")),
+            "links": [
+                ("ja:{}".format(ja_id), sanitize(ja_entries[ja_id]["text"]))
+                for ja_id in en["ja_ids"] if ja_id in ja_entries
+            ],
+        })
 
     for ja_id, ja in ja_entries.items():
-        heading = sanitize(ja["text"])
-        links = [sanitize(en_entries[eid]["text"])
-                 for eid in ja["en_ids"] if eid in en_entries]
-        pos = sanitize(ja.get("pos", ""))
-        if heading not in combined:
-            combined[heading] = {"pos": pos, "links": [], "definition": ""}
-        elif not combined[heading]["pos"] and pos:
-            combined[heading]["pos"] = pos
-        combined[heading]["links"].extend(links)
+        entries.append({
+            "heading": display_glossary_heading(ja["text"], ja.get("pos", ""), "和"),
+            "tag": "ja:{}".format(ja_id),
+            "definition": first_definition_from_en_ids(en_entries, ja["en_ids"]),
+            "links": [
+                ("en:{}".format(en_id), sanitize(en_entries[en_id]["text"]))
+                for en_id in ja["en_ids"] if en_id in en_entries
+            ],
+        })
 
-    # 各エントリのリンクを重複排除し自己参照を除去
-    for heading, entry in combined.items():
+    for entry in entries:
         seen = set()
         unique_links = []
-        for link in entry["links"]:
-            if link not in seen and link != heading:
-                seen.add(link)
-                unique_links.append(link)
+        for target_tag, label in entry["links"]:
+            if target_tag == entry["tag"]:
+                continue
+            signature = (target_tag, label)
+            if signature in seen:
+                continue
+            seen.add(signature)
+            unique_links.append((target_tag, label))
         entry["links"] = unique_links
 
-    all_entries = sorted(combined.items(), key=lambda kv: kv[0].lower())
+    entries.sort(key=glossary_sort_key)
 
     lines = []
-    for heading, entry in all_entries:
-        lines.append("= {}\n".format(heading))
-        if entry["pos"]:
-            lines.append("[{}]\n".format(entry["pos"]))
-        for link in entry["links"]:
-            lines.append("  @LINK:{}\n".format(link))
+    for entry in entries:
+        lines.append("= {}\n".format(entry["heading"]))
+        lines.append("@ID:{}\n".format(entry["tag"]))
         append_definition(lines, entry["definition"])
+        for target_tag, label in entry["links"]:
+            lines.append("  @LINK:{}\t{}\n".format(target_tag, label))
         lines.append("\n")
 
     write_eucjp(GLOSSARY_FP, lines)
-    print("glossary.fp: {} entries".format(len(all_entries)), file=sys.stderr)
+    print("glossary.fp: {} entries".format(len(entries)), file=sys.stderr)
 
 
 def main():
@@ -184,35 +234,28 @@ def main():
 
     # en2ja.fp
     lines = []
-    for en_id, en in sorted(en_entries.items(), key=lambda x: x[1]["text"].lower()):
-        heading = sanitize(en["text"])
+    for en_id, en in sorted(en_entries.items(), key=lambda x: (display_heading(x[1]["text"], x[1].get("pos", "")).lower(), x[0])):
+        heading = display_heading(en["text"], en.get("pos", ""))
         ja_texts = [sanitize(ja_entries[jid]["text"])
                     for jid in en["ja_ids"] if jid in ja_entries]
-        pos = sanitize(en.get("pos", ""))
         definition = sanitize(en.get("definition", ""))
         lines.append("= {}\n".format(heading))
-        if pos:
-            lines.append("[{}]\n".format(pos))
-        for i, jt in enumerate(ja_texts, 1):
-            prefix = "  {}. ".format(i) if len(ja_texts) > 1 else "  "
-            lines.append("{}{}\n".format(prefix, jt))
         append_definition(lines, definition)
+        append_translations(lines, ja_texts)
         lines.append("\n")
     write_eucjp(EN2JA_FP, lines)
     print("en2ja.fp: {} entries".format(len(en_entries)), file=sys.stderr)
 
     # ja2en.fp
     lines = []
-    for ja_id, ja in sorted(ja_entries.items(), key=lambda x: x[1]["text"]):
-        heading = sanitize(ja["text"])
+    for ja_id, ja in sorted(ja_entries.items(), key=lambda x: (display_heading(x[1]["text"], x[1].get("pos", "")).lower(), x[0])):
+        heading = display_heading(ja["text"], ja.get("pos", ""))
         en_texts = [sanitize(en_entries[eid]["text"])
                     for eid in ja["en_ids"] if eid in en_entries]
-        pos = sanitize(ja.get("pos", ""))
+        definition = first_definition_from_en_ids(en_entries, ja["en_ids"])
         lines.append("= {}\n".format(heading))
-        if pos:
-            lines.append("[{}]\n".format(pos))
-        for et in en_texts:
-            lines.append("  {}\n".format(et))
+        append_definition(lines, definition)
+        append_translations(lines, en_texts)
         lines.append("\n")
     write_eucjp(JA2EN_FP, lines)
     print("ja2en.fp: {} entries".format(len(ja_entries)), file=sys.stderr)

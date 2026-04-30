@@ -2,10 +2,9 @@
 # FreePWING keyword dictionary parser.
 # Reads .fp source file (EUC-JP) and writes EPWING intermediate data.
 # Input format:
-#   = HEADING_TEXT
-#   BODY_LINE1
-#   BODY_LINE2
-#   [POS]
+#   = HEADING_TEXT_WITH_POS_SUFFIX
+#     BODY_LINE1
+#     BODY_LINE2
 #   ...
 #   (empty line separates entries)
 #
@@ -71,6 +70,7 @@ sub flush_entry {
     $fpwtext->add_newline()       || die $fpwtext->error_message() . "\n";
 
     for my $line (@body_lines) {
+        $fpwtext->add_indent_level(2) || die $fpwtext->error_message() . "\n";
         $fpwtext->add_text($line) || die $fpwtext->error_message() . "\n";
         $fpwtext->add_newline()   || die $fpwtext->error_message() . "\n";
     }
@@ -89,7 +89,7 @@ while (defined(my $line = <>)) {
         $heading    = $1;
         @body_lines = ();
     } elsif (defined $heading) {
-        if ($line =~ /^\s/ || $line =~ /^\[/) {
+        if ($line =~ /^\s/) {
             (my $text = $line) =~ s/^\s+//;
             push @body_lines, $text if length($text) > 0;
         }

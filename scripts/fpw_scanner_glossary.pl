@@ -1,7 +1,8 @@
 #!/usr/bin/perl
-# Glossary scan pass: write all entries to work.scan/ with dummy references (tpos=0),
-# record each entry's text position, and print a tab-separated position map to STDOUT.
-# Output format: "heading\ttpos\n" (EUC-JP heading, numeric tpos)
+# Glossary scan pass using the same .fp format as fpw_parser_glossary.pl.
+# Writes entries with dummy references (tpos=0), records each entry's text
+# position, and prints a tab-separated position map to STDOUT.
+# Output format: "tag\ttpos\n"
 #
 # Invoked by 03_build_epwing.sh as:
 #   perl -I<perllib> fpw_scanner_glossary.pl -workdir work.scan glossary.fp > positions.dat
@@ -45,8 +46,9 @@ for my $line (
 }
 $fpwcopyright->close() || die $fpwcopyright->error_message() . "\n";
 
-my %pos_map;    # heading (EUC-JP bytes) => tpos (integer)
+my %pos_map;    # tag => tpos (integer)
 my $heading    = undef;
+my $tag        = undef;
 my @body_lines = ();
 
 # EUC-JP の → (U+2192) = 0xa2 0xaa
@@ -54,6 +56,8 @@ my $arrow = "\xa2\xaa";
 
 sub flush_entry {
     return unless defined $heading && length($heading) > 0;
+    defined $tag && length($tag) > 0
+        || die "missing \@ID for heading: $heading\n";
 
     $fpwtext->new_entry()    || die $fpwtext->error_message()    . "\n";
     $fpwheading->new_entry() || die $fpwheading->error_message() . "\n";
@@ -69,11 +73,13 @@ sub flush_entry {
     $fpwtext->add_newline()       || die $fpwtext->error_message() . "\n";
 
     for my $line (@body_lines) {
-        if ($line =~ /^\@LINK:(.+)$/) {
-            my $target = $1;
+        $fpwtext->add_indent_level(2) || die $fpwtext->error_message() . "\n";
+
+        if ($line =~ /^\@LINK:([^\t]+)\t(.+)$/) {
+            my $label = $2;
             # ダミー位置 0 で参照を書く（バイナリサイズはライトパスと同一）
             $fpwtext->add_reference_start()           || die $fpwtext->error_message() . "\n";
-            $fpwtext->add_text("$arrow $target")      || die $fpwtext->error_message() . "\n";
+            $fpwtext->add_text("$arrow $label")       || die $fpwtext->error_message() . "\n";
             $fpwtext->add_reference_end(0)            || die $fpwtext->error_message() . "\n";
         } else {
             $fpwtext->add_text($line) || die $fpwtext->error_message() . "\n";
@@ -84,9 +90,10 @@ sub flush_entry {
     $fpwword2->add_entry($heading, $hpos, 'head', $tpos, 'text')
         || die $fpwword2->error_message() . "\n";
 
-    $pos_map{$heading} = $tpos;
+    $pos_map{$tag} = $tpos;
 
     $heading    = undef;
+    $tag        = undef;
     @body_lines = ();
 }
 
@@ -95,9 +102,12 @@ while (defined(my $line = <>)) {
     if ($line =~ /^= (.+)$/) {
         flush_entry();
         $heading    = $1;
+        $tag        = undef;
         @body_lines = ();
     } elsif (defined $heading) {
-        if ($line =~ /^\s/ || $line =~ /^\[/) {
+        if ($line =~ /^\@ID:(.+)$/) {
+            $tag = $1;
+        } elsif ($line =~ /^\s/) {
             (my $text = $line) =~ s/^\s+//;
             push @body_lines, $text if length($text) > 0;
         }
@@ -109,7 +119,7 @@ $fpwword2->close()   || die $fpwword2->error_message()   . "\n";
 $fpwheading->close() || die $fpwheading->error_message() . "\n";
 $fpwtext->close()    || die $fpwtext->error_message()    . "\n";
 
-# 見出しとテキスト位置をタブ区切りで出力
-for my $h (keys %pos_map) {
-    print "$h\t$pos_map{$h}\n";
+# タグとテキスト位置をタブ区切りで出力
+for my $entry_tag (keys %pos_map) {
+    print "$entry_tag\t$pos_map{$entry_tag}\n";
 }

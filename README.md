@@ -12,17 +12,15 @@ dist/MS_TERMINOLOGY/
 ├── CATALOGS                    カタログバイナリ
 ├── EN2JA/DATA/HONMON.ebz       英和辞書 (43,093 エントリ)
 ├── JA2EN/DATA/HONMON.ebz       和英辞書 (42,018 エントリ)
-└── GLOSSARY/DATA/HONMON.ebz    統合辞書・双方向リンク付き (68,762 エントリ)
+└── GLOSSARY/DATA/HONMON.ebz    統合辞書・双方向リンク付き (85,111 エントリ)
 ```
 
-「ＭＳ用語集」は英和・和英を統合した辞書で、各エントリに相手言語へのクリッカブルリンクが付きます。
+「ＭＳ用語集」は英和・和英を統合した辞書で、各エントリに相手言語へのクリッカブルリンクが付きます。`EN2JA` / `JA2EN` の見出しには品詞が `《...》` 形式で付き、統合辞書では `《英, ...》` / `《和, ...》` のように言語も付与されます。日本語エントリでも対応する英語の definition を表示します。
 
 ```
-プッシュトーン インターフェイス
-[Noun]
-→ touchtone interface        ← クリックで英語エントリへジャンプ
-→ Telephone User Interface   ← クリックで英語エントリへジャンプ
-→ TUI                        ← クリックで英語エントリへジャンプ
+ADO data source《英, 名詞》
+  Data and the information that is needed to access that data from applications and databases that support the ActiveX Data Objects (ADO) data access interface.
+  → ADO データ ソース
 ```
 
 ## 動作環境
