@@ -1,0 +1,22 @@
+# Claude Code
+.claude/
+
+# 入力ファイル (大容量)
+input/JAPANESE.tbx
+
+# 外部ツール (ローカルビルド)
+local/
+.build_tmp/
+
+# 中間データ
+intermediate/
+
+# FreePWING ビルド作業ディレクトリ
+build/
+
+# 成果物
+dist/
+
+# Python キャッシュ
+__pycache__/
+*.pyc

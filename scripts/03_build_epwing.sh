@@ -1,0 +1,74 @@
+#!/bin/bash
+# Build EPWING dictionary from .fp source files using FreePWING.
+set -e
+
+BASE="$(cd "$(dirname "$0")/.." && pwd)"
+LOCAL="$BASE/local"
+export PATH="$LOCAL/bin:$PATH"
+
+PERLPATH="$LOCAL/lib/perl5"
+CATDUMP="$LOCAL/lib/freepwing/catdump"
+OUT="$BASE/dist/MS_TERMINOLOGY"
+
+build_subbook() {
+    local name="$1"       # e.g. "en2ja"
+    local fp="$BASE/build/${name}.fp"
+    local subdir="$BASE/build/${name}"
+    local NAME
+    NAME="$(echo "$name" | tr '[:lower:]' '[:upper:]')"
+
+    rm -rf "$subdir/work"
+    mkdir -p "$subdir/work"
+
+    cat > "$subdir/Makefile" << MAKEOF
+FPWPARSER    = $BASE/scripts/fpw_parser.pl
+FPWPARSERFLAGS = $fp
+PERLINCFLAGS = -I${PERLPATH}
+include fpwutils.mk
+MAKEOF
+
+    cd "$subdir"
+    fpwmake all
+    echo "$name: honmon built ($(wc -c < honmon) bytes)"
+
+    mkdir -p "$OUT/$NAME/DATA"
+    cp honmon "$OUT/$NAME/DATA/HONMON"
+    cd "$BASE"
+}
+
+mkdir -p "$OUT"
+
+build_subbook en2ja
+build_subbook ja2en
+
+# Generate top-level CATALOGS binary using catdump.
+# EPWING1 titles must be EUC-JP 2-byte (full-width) characters.
+python3 - << PYEOF
+import sys
+lines = [
+    "[Catalog]\n",
+    "FileName   = catalogs\n",
+    "Type       = EPWING1\n",
+    "Books      = 2\n",
+    "\n",
+    "[Book]\n",
+    "Title      = \"英和ＭＳ用語集\"\n",
+    "BookType   = 6001\n",
+    "Directory  = \"EN2JA\"\n",
+    "\n",
+    "[Book]\n",
+    "Title      = \"和英ＭＳ用語集\"\n",
+    "BookType   = 6001\n",
+    "Directory  = \"JA2EN\"\n",
+    "\n",
+]
+with open("$OUT/catalogs.txt", "w", encoding="euc-jp") as f:
+    f.writelines(lines)
+PYEOF
+
+"$CATDUMP" -u "$OUT/catalogs.txt" "$OUT/CATALOGS"
+rm -f "$OUT/catalogs.txt"
+
+echo "EPWING built: $OUT"
+ls -lh "$OUT"
+ls -lh "$OUT/EN2JA/DATA/" "$OUT/JA2EN/DATA/"
