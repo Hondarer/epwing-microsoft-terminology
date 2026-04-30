@@ -1,6 +1,9 @@
 # Claude Code
 .claude/
 
+# Codex
+.codex
+
 # 入力ファイル (大容量)
 input/JAPANESE.tbx
 

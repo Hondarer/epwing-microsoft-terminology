@@ -8,7 +8,7 @@ LOCAL="$BASE/local"
 export PATH="$LOCAL/bin:$PATH"
 OUT="$BASE/dist/MS_TERMINOLOGY"
 
-ebzip --output-directory "$OUT" "$OUT"
+ebzip -f --output-directory "$OUT" "$OUT"
 
 # Remove uncompressed originals left by ebzip (present when .ebz already existed)
 find "$OUT" -name "HONMON" -not -name "*.ebz" -delete

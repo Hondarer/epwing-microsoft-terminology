@@ -44,7 +44,7 @@ for my $line (
     "epwing-microsoft-terminology",
     "",
     "Copyright (c) 2026 Tetsuo Honda",
-    "https://github.com/Hondarer/epwing-microsoft-terminology"
+    "https://github.com/Hondarer/epwing-microsoft-terminology",
 ) {
     $fpwcopyright->add_text($line) || die $fpwcopyright->error_message() . "\n";
     $fpwcopyright->add_newline()   || die $fpwcopyright->error_message() . "\n";

@@ -36,10 +36,37 @@ MAKEOF
     cd "$BASE"
 }
 
+build_glossary_subbook() {
+    local fp="$BASE/build/glossary.fp"
+    local subdir="$BASE/build/glossary"
+    local NAME="GLOSSARY"
+
+    rm -rf "$subdir/work"
+    mkdir -p "$subdir/work"
+
+    # fpw_parser_glossary.pl が add_entry_tag でシングルパスビルド。
+    # fpwlink が全エントリ書き込み後に前向き/後ろ向き参照を解決する。
+    cat > "$subdir/Makefile" << MAKEOF
+FPWPARSER    = $BASE/scripts/fpw_parser_glossary.pl
+FPWPARSERFLAGS = $fp
+PERLINCFLAGS = -I${PERLPATH}
+include fpwutils.mk
+MAKEOF
+
+    cd "$subdir"
+    fpwmake all
+    echo "glossary: honmon built ($(wc -c < honmon) bytes)"
+
+    mkdir -p "$OUT/$NAME/DATA"
+    cp honmon "$OUT/$NAME/DATA/HONMON"
+    cd "$BASE"
+}
+
 mkdir -p "$OUT"
 
 build_subbook en2ja
 build_subbook ja2en
+build_glossary_subbook
 
 # Generate top-level CATALOGS binary using catdump.
 # EPWING1 titles must be EUC-JP 2-byte (full-width) characters.
@@ -49,7 +76,7 @@ lines = [
     "[Catalog]\n",
     "FileName   = catalogs\n",
     "Type       = EPWING1\n",
-    "Books      = 2\n",
+    "Books      = 3\n",
     "\n",
     "[Book]\n",
     "Title      = \"英和ＭＳ用語集\"\n",
@@ -61,6 +88,11 @@ lines = [
     "BookType   = 6001\n",
     "Directory  = \"JA2EN\"\n",
     "\n",
+    "[Book]\n",
+    "Title      = \"ＭＳ用語集\"\n",
+    "BookType   = 6001\n",
+    "Directory  = \"GLOSSARY\"\n",
+    "\n",
 ]
 with open("$OUT/catalogs.txt", "w", encoding="euc-jp") as f:
     f.writelines(lines)
@@ -71,4 +103,4 @@ rm -f "$OUT/catalogs.txt"
 
 echo "EPWING built: $OUT"
 ls -lh "$OUT"
-ls -lh "$OUT/EN2JA/DATA/" "$OUT/JA2EN/DATA/"
+ls -lh "$OUT/EN2JA/DATA/" "$OUT/JA2EN/DATA/" "$OUT/GLOSSARY/DATA/"

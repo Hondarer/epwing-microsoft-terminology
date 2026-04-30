@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 import json, sys, os, unicodedata
 
-BASE      = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GLOSSARY  = os.path.join(BASE, "intermediate", "terminology.json")
-EN2JA_FP  = os.path.join(BASE, "build", "en2ja.fp")
-JA2EN_FP  = os.path.join(BASE, "build", "ja2en.fp")
-MAKEFILE  = os.path.join(BASE, "build", "Makefile.fp")
+BASE         = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GLOSSARY     = os.path.join(BASE, "intermediate", "terminology.json")
+EN2JA_FP     = os.path.join(BASE, "build", "en2ja.fp")
+JA2EN_FP     = os.path.join(BASE, "build", "ja2en.fp")
+GLOSSARY_FP  = os.path.join(BASE, "build", "glossary.fp")
+MAKEFILE     = os.path.join(BASE, "build", "Makefile.fp")
 
 # EUC-JP 非対応文字 / JIS X 0212 文字の置換テーブル
 # キーはすべて \u エスケープで記述 (ソース文字コード問題を回避)
@@ -100,6 +101,79 @@ def write_eucjp(path, lines):
     with open(path, "w", encoding="euc-jp", errors="replace") as f:
         f.writelines(_strip_jis0212(line) for line in lines)
 
+def append_definition(lines, definition):
+    if not definition:
+        return
+
+    parts = [part.strip() for part in definition.splitlines() if part.strip()]
+    if not parts:
+        return
+
+    if len(parts) == 1:
+        lines.append("  ({})\n".format(parts[0]))
+        return
+
+    lines.append("  ({}\n".format(parts[0]))
+    for part in parts[1:-1]:
+        lines.append("  {}\n".format(part))
+    lines.append("  {})\n".format(parts[-1]))
+
+def gen_glossary_fp(en_entries, ja_entries):
+    """和英・英和を統合した glossary.fp を生成する。
+    同一見出しの EN/JA エントリはマージし、@LINK:TARGET 行で双方向リンクを表現する。
+    FreePWING の add_entry_tag + add_reference_end がシングルパスでリンクを解決する。"""
+    combined = {}  # heading -> {"pos": str, "links": [str], "definition": str}
+
+    for en_id, en in en_entries.items():
+        heading = sanitize(en["text"])
+        links = [sanitize(ja_entries[jid]["text"])
+                 for jid in en["ja_ids"] if jid in ja_entries]
+        pos = sanitize(en.get("pos", ""))
+        definition = sanitize(en.get("definition", ""))
+        if heading not in combined:
+            combined[heading] = {"pos": pos, "links": [], "definition": definition}
+        else:
+            if not combined[heading]["definition"] and definition:
+                combined[heading]["definition"] = definition
+        combined[heading]["links"].extend(links)
+
+    for ja_id, ja in ja_entries.items():
+        heading = sanitize(ja["text"])
+        links = [sanitize(en_entries[eid]["text"])
+                 for eid in ja["en_ids"] if eid in en_entries]
+        pos = sanitize(ja.get("pos", ""))
+        if heading not in combined:
+            combined[heading] = {"pos": pos, "links": [], "definition": ""}
+        elif not combined[heading]["pos"] and pos:
+            combined[heading]["pos"] = pos
+        combined[heading]["links"].extend(links)
+
+    # 各エントリのリンクを重複排除し自己参照を除去
+    for heading, entry in combined.items():
+        seen = set()
+        unique_links = []
+        for link in entry["links"]:
+            if link not in seen and link != heading:
+                seen.add(link)
+                unique_links.append(link)
+        entry["links"] = unique_links
+
+    all_entries = sorted(combined.items(), key=lambda kv: kv[0].lower())
+
+    lines = []
+    for heading, entry in all_entries:
+        lines.append("= {}\n".format(heading))
+        if entry["pos"]:
+            lines.append("[{}]\n".format(entry["pos"]))
+        for link in entry["links"]:
+            lines.append("  @LINK:{}\n".format(link))
+        append_definition(lines, entry["definition"])
+        lines.append("\n")
+
+    write_eucjp(GLOSSARY_FP, lines)
+    print("glossary.fp: {} entries".format(len(all_entries)), file=sys.stderr)
+
+
 def main():
     os.makedirs(os.path.dirname(EN2JA_FP), exist_ok=True)
     with open(GLOSSARY, encoding="utf-8") as f:
@@ -122,8 +196,7 @@ def main():
         for i, jt in enumerate(ja_texts, 1):
             prefix = "  {}. ".format(i) if len(ja_texts) > 1 else "  "
             lines.append("{}{}\n".format(prefix, jt))
-        if definition:
-            lines.append("  ({})\n".format(definition[:200]))
+        append_definition(lines, definition)
         lines.append("\n")
     write_eucjp(EN2JA_FP, lines)
     print("en2ja.fp: {} entries".format(len(en_entries)), file=sys.stderr)
@@ -143,6 +216,8 @@ def main():
         lines.append("\n")
     write_eucjp(JA2EN_FP, lines)
     print("ja2en.fp: {} entries".format(len(ja_entries)), file=sys.stderr)
+
+    gen_glossary_fp(en_entries, ja_entries)
 
     # Makefile.fp (不使用だが残す)
     with open(MAKEFILE, "w", encoding="ascii") as f:

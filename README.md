@@ -9,9 +9,20 @@ Microsoft Terminology Collection は、過去に [Microsoft ランゲージ ポ�
 
 ```
 dist/MS_TERMINOLOGY/
-├── CATALOGS                 カタログバイナリ
-├── EN2JA/DATA/HONMON.ebz    英和辞書 (43,093 エントリ)
-└── JA2EN/DATA/HONMON.ebz    和英辞書 (42,018 エントリ)
+├── CATALOGS                    カタログバイナリ
+├── EN2JA/DATA/HONMON.ebz       英和辞書 (43,093 エントリ)
+├── JA2EN/DATA/HONMON.ebz       和英辞書 (42,018 エントリ)
+└── GLOSSARY/DATA/HONMON.ebz    統合辞書・双方向リンク付き (68,762 エントリ)
+```
+
+「ＭＳ用語集」は英和・和英を統合した辞書で、各エントリに相手言語へのクリッカブルリンクが付きます。
+
+```
+プッシュトーン インターフェイス
+[Noun]
+→ touchtone interface        ← クリックで英語エントリへジャンプ
+→ Telephone User Interface   ← クリックで英語エントリへジャンプ
+→ TUI                        ← クリックで英語エントリへジャンプ
 ```
 
 ## 動作環境
