@@ -25,6 +25,11 @@ normalize_gaiji_dirs() {
     done
 }
 
+copy_license_files() {
+    cp "$BASE/LICENSE" "$OUT/LICENSE"
+    cp "$BASE/input/LICENSE.TERMINOLOGY" "$OUT/LICENSE.TERMINOLOGY"
+}
+
 build_subbook() {
     local name="$1"       # e.g. "en2ja"
     local fp="$BASE/build/${name}.fp"
@@ -116,6 +121,7 @@ PYEOF
 "$CATDUMP" -u "$OUT/catalogs.txt" "$OUT/CATALOGS"
 rm -f "$OUT/catalogs.txt"
 normalize_gaiji_dirs
+copy_license_files
 
 echo "EPWING built: $OUT"
 ls -lh "$OUT"
